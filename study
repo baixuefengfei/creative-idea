@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CANNES CONCEPT ARENA V3.4</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --theme-color: #e8d5b0;
+      --theme-rgb: 232, 213, 176;
+      --bg-color: #0f0f11;
+      --panel-bg: #1a1a1c;
+      --text-main: #f5f5f5;
+      --text-muted: #888;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 上半部分：响应式画板容器 */
+    .artboard-container {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      position: relative;
+      background: radial-gradient(circle at center, #2a2a2d 0%, #0f0f11 100%);
+    }
+
+    /* 绝对锁定 1280x720 画板 */
+    #artboard {
+      width: 1280px;
+      height: 720px;
+      position: relative;
+      background-color: #000;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+      overflow: hidden;
+      transition: transform 0.3s ease;
+    }
+
+    /* 背景图像层 */
+    #bg-layer {
+      position: absolute;
+      inset: 0;
+      background-size: cover;
+      background-position: center;
+      transition: background-image 0.5s ease, opacity 0.5s ease;
+      opacity: 0.1; /* 初始状态暗 */
+    }
+
+    /* 电影级暗角遮罩 */
+    .cinematic-vignette {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.2) 40%, transparent 70%),
+        radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.6) 100%);
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* 布局容器层 */
+    #layout-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      padding: 60px;
+      box-sizing: border-box;
+      pointer-events: none;
+    }
+
+    /* 元素通用样式 */
+    .text-element { text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+    #title-el { font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; }
+    #desc-el { font-weight: 400; opacity: 0.9; }
+    #product-el { font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; color: var(--theme-color); }
+    
+    .meta-tags {
+      position: absolute;
+      top: 40px;
+      right: 40px;
+      text-align: right;
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      opacity: 0.7;
+      text-transform: uppercase;
+    }
+
+    /* =========================================
+       6 大排版引擎 (CSS Layout Classes)
+       ========================================= */
+    /* 1. Classic */
+    #layout-layer.layout-classic {
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-start;
+    }
+    #layout-layer.layout-classic #title-el { font-size: 64px; margin-bottom: 20px; max-width: 800px; }
+    #layout-layer.layout-classic #desc-el { font-size: 24px; max-width: 600px; margin-bottom: 40px; }
+    #layout-layer.layout-classic #product-el { position: absolute; bottom: 60px; right: 60px; font-size: 18px; }
+
+    /* 2. Center */
+    #layout-layer.layout-center {
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+    #layout-layer.layout-center #title-el { font-size: 72px; margin-bottom: 24px; max-width: 1000px; }
+    #layout-layer.layout-center #desc-el { font-size: 20px; max-width: 700px; letter-spacing: 0.05em; }
+    #layout-layer.layout-center #product-el { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); font-size: 16px; }
+
+    /* 3. Editorial */
+    #layout-layer.layout-editorial {
+      flex-direction: column;
+      justify-content: flex-start;
+      padding-top: 100px;
+    }
+    #layout-layer.layout-editorial #title-el { font-family: "Georgia", serif; font-size: 96px; line-height: 0.9; max-width: 900px; margin-bottom: 30px; font-weight: normal; font-style: italic;}
+    #layout-layer.layout-editorial #desc-el { font-family: "Georgia", serif; font-size: 22px; max-width: 500px; border-left: 2px solid var(--theme-color); padding-left: 20px; }
+    #layout-layer.layout-editorial #product-el { position: absolute; top: 40px; left: 60px; font-size: 14px; }
+
+    /* 4. Breathing */
+    #layout-layer.layout-breathing {
+      padding: 80px;
+    }
+    #layout-layer.layout-breathing #title-el { position: absolute; bottom: 80px; left: 80px; font-size: 32px; font-weight: 500; max-width: 500px; }
+    #layout-layer.layout-breathing #desc-el { position: absolute; bottom: 40px; left: 80px; font-size: 14px; opacity: 0.6; }
+    #layout-layer.layout-breathing #product-el { position: absolute; bottom: 80px; right: 80px; font-size: 14px; }
+
+    /* 5. Brutalist */
+    #layout-layer.layout-brutalist {
+      justify-content: center;
+      align-items: center;
+      mix-blend-mode: difference;
+    }
+    #layout-layer.layout-brutalist #title-el { font-size: 140px; text-transform: uppercase; letter-spacing: -0.05em; line-height: 0.85; text-align: center; width: 100%; word-break: break-word;}
+    #layout-layer.layout-brutalist #desc-el { display: none; }
+    #layout-layer.layout-brutalist #product-el { position: absolute; top: 30px; right: 30px; font-size: 32px; mix-blend-mode: normal; color: #fff;}
+
+    /* 6. Bauhaus Grid */
+    #layout-layer.layout-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      grid-template-rows: 1fr 1fr 1fr;
+      padding: 40px;
+      gap: 20px;
+    }
+    #layout-layer.layout-grid::before {
+      content: ''; position: absolute; top: 33.33%; left: 0; right: 0; border-top: 1px solid rgba(255,255,255,0.1); pointer-events: none;
+    }
+    #layout-layer.layout-grid::after {
+      content: ''; position: absolute; top: 66.66%; left: 0; right: 0; border-top: 1px solid rgba(255,255,255,0.1); pointer-events: none;
+    }
+    #layout-layer.layout-grid #title-el { grid-column: 1 / 3; grid-row: 2; align-self: end; font-size: 56px; border-bottom: 4px solid var(--theme-color); padding-bottom: 10px; }
+    #layout-layer.layout-grid #desc-el { grid-column: 3 / 4; grid-row: 2; align-self: end; font-size: 18px; padding-bottom: 10px; }
+    #layout-layer.layout-grid #product-el { grid-column: 1 / 2; grid-row: 3; align-self: end; font-size: 24px; }
+
+    /* =========================================
+       下半部分：控制台
+       ========================================= */
+    .control-panel {
+      height: 320px;
+      background-color: var(--panel-bg);
+      border-top: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      padding: 20px;
+      gap: 20px;
+      font-size: 14px;
+      overflow-y: auto;
+    }
+
+    .panel-col {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .col-brief { flex: 1; min-width: 300px; }
+    .col-jury { flex: 1.5; min-width: 350px; border-left: 1px solid rgba(255,255,255,0.05); padding-left: 20px; }
+    .col-controls { flex: 1; min-width: 250px; border-left: 1px solid rgba(255,255,255,0.05); padding-left: 20px; }
+
+    textarea, select, button {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: #fff;
+      padding: 10px 15px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s;
+    }
+    textarea:focus, select:focus { border-color: var(--theme-color); }
+    
+    button { cursor: pointer; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;}
+    button:hover:not(:disabled) { background: rgba(255,255,255,0.1); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    
+    .btn-primary { background: var(--theme-color); color: #000; border: none; }
+    .btn-primary:hover:not(:disabled) { background: #fff; }
+
+    .status-text { font-size: 12px; color: var(--text-muted); min-height: 18px; }
+    
+    .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-muted); margin-bottom: 5px; font-weight: 700;}
+
+    /* 陪审团面板样式 */
+    .jury-panel {
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .jury-verdict { font-size: 16px; font-weight: 700; color: var(--theme-color); }
+    .jury-comment { font-style: italic; color: #ccc; border-left: 2px solid rgba(255,255,255,0.2); padding-left: 10px; font-size: 13px;}
+    .jury-laws { display: flex; flex-direction: column; gap: 4px; margin-top: 5px;}
+    .jury-law { display: flex; justify-content: space-between; font-size: 12px; background: rgba(255,255,255,0.03); padding: 4px 8px; border-radius: 4px;}
+    .law-name { color: #aaa; }
+    .jury-highlight { color: #4ade80; font-size: 12px; margin-top: 5px;}
+    .jury-weakness { color: #f87171; font-size: 12px; }
+
+    .arena-badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .arena-gold { background: rgba(250, 204, 21, 0.2); color: #facc15; }
+    .arena-silver { background: rgba(156, 163, 175, 0.2); color: #9ca3af; }
+    .arena-pending { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+    /* 加载动画 */
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .loading-overlay.active { opacity: 1; pointer-events: all; }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: var(--theme-color);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-bottom: 15px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 滚动条美化 */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.4); }
+
+  </style>
+</head>
+<body>
+
+  <!-- 上半部分：画板 -->
+  <div class="artboard-container" id="artboard-container">
+    <div id="artboard">
+      <div id="bg-layer"></div>
+      <div class="cinematic-vignette"></div>
+      
+      <div class="meta-tags">
+        <div id="master-indicator" style="color: var(--theme-color); font-weight: bold;">✦ 准备就绪</div>
+        <div id="master-sublabel" style="opacity: 0.6; margin-top: 4px;">等待输入 Brief</div>
+      </div>
+
+      <div id="layout-layer" class="layout-classic">
+        <div id="title-el" class="text-element">The idea starts here.</div>
+        <div id="desc-el" class="text-element">Enter a brief below and launch the arena to see 15 masters compete.</div>
+        <div id="product-el" class="text-element">CONCEPT ARENA</div>
+      </div>
+
+      <!-- 画板内加载遮罩（针对单张图生成） -->
+      <div id="img-loading" class="loading-overlay">
+        <div class="spinner"></div>
+        <div id="img-loading-text" style="font-size: 12px; letter-spacing: 0.1em; opacity: 0.8;">GENERATING VISUAL...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下半部分：控制台 -->
+  <div class="control-panel">
+    
+    <!-- 第一列：Brief 与 竞技场 -->
+    <div class="panel-col col-brief">
+      <div class="section-title">1. THE BRIEF & ARENA</div>
+      <textarea id="brief-input" placeholder="输入你的创意 Brief：品牌名、产品、目标人群、核心文案或想传达的信息..." rows="4" style="resize: none;"></textarea>
+      <button id="arena-btn" class="btn-primary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        启动竞技场 (15大师出招)
+      </button>
+      <div id="arena-status" class="status-text">输入 Brief 后点击启动，15位大师将并行生成创意</div>
+    </div>
+
+    <!-- 第二列：陪审团 -->
+    <div class="panel-col col-jury">
+      <div class="section-title">2. CANNES JURY</div>
+      <button id="jury-btn" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+        启动陪审团 (9大法则评审)
+      </button>
+      <div id="jury-status" class="status-text">需先完成竞技场生成</div>
+      <div id="jury-panel" class="jury-panel">
+        <div class="text-gray-500 text-xs text-center mt-10">陪审团尚未评审<br>点击上方按钮启动</div>
+      </div>
+    </div>
+
+    <!-- 第三列：展示控制 -->
+    <div class="panel-col col-controls">
+      <div class="section-title">3. PRESENTATION</div>
+      
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span class="text-xs text-gray-400">选择大师视角：</span>
+        <span id="arena-badge" class="arena-badge arena-pending">⚡ PENDING</span>
+      </div>
+      <select id="master-selector">
+        <optgroup label="🏛️ 经典大师 · Classic Masters">
+          <option value="dave-trott">① Dave Trott · 极简逻辑</option>
+          <option value="neil-french">② Neil French · 陷阱逻辑</option>
+          <option value="jeremy-sinclair">③ Jeremy Sinclair · 宣言极简</option>
+          <option value="dan-wieden">④ Dan Wieden · 价值观升格</option>
+          <option value="ed-mccabe">⑤ Ed McCabe · 原始真相</option>
+          <option value="tony-brignull">⑥ Tony Brignull · 情感重量</option>
+          <option value="luke-sullivan">⑦ Luke Sullivan · 期待摧毁</option>
+          <option value="lin-guizhi">⑧ 林桂枝 · 日常切片</option>
+          <option value="xu-shunying">⑨ 许舜英 · 欲望哲学</option>
+          <option value="lee-hsinfeng">⑩ 李欣频 · 通感诗意</option>
+        </optgroup>
+        <optgroup label="⚡ 当代方法论 · 24/25 Cannes">
+          <option value="ogilvy-ansari">⑪ Ogilvy · 品牌毁坏法</option>
+          <option value="vml-barrow">⑫ VML · 零文字零Logo</option>
+          <option value="lola-craft">⑬ LOLA · 摄影工艺即概念</option>
+          <option value="serviceplan-diestel">⑭ Serviceplan · 载体即广告</option>
+          <option value="grey-london">⑮ Grey London · 观察幽默</option>
+        </optgroup>
+      </select>
+
+      <span class="text-xs text-gray-400 mt-2">排版引擎：</span>
+      <select id="layout-selector">
+        <option value="layout-classic">Classic (底角对齐)</option>
+        <option value="layout-center">Centered (绝对居中)</option>
+        <option value="layout-editorial">Editorial (巨大标题/衬线)</option>
+        <option value="layout-breathing">Breathing (极致留白)</option>
+        <option value="layout-brutalist">Brutalist (粗野满屏)</option>
+        <option value="layout-grid">Bauhaus Grid (网格对齐)</option>
+      </select>
+
+      <div style="flex: 1;"></div>
+      
+      <div style="display: flex; gap: 10px;">
+        <button id="render-btn" class="btn-primary" style="flex: 1; background: transparent; border: 1px solid var(--theme-color); color: var(--theme-color);" title="让该大师推翻重来，构思更极致的新概念">🔄 进化创意</button>
+        <button id="export-btn" class="btn-primary" style="flex: 1;">导出 PNG</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 核心架构设置
+    // ==========================================
+    const apiKey = ""; // 执行环境会在运行时提供
+    const TEXT_MODEL = "gemini-2.5-flash-preview-09-2025";
+    const IMAGE_MODEL = "imagen-4.0-generate-001";
+
+    let currentMaster = 'dave-trott';
+    let currentBrief = '';
+
+    // 15位大师指纹精简版
+    const masterFingerprints = {
+      'dave-trott': '极简逻辑拳击。一件事一个词一把刀。切掉所有多余的。最后一拳最短最重。禁止超过10字主张句和美丽但没力量的句子。',
+      'neil-french': '审讯式陷阱逻辑。把读者逼进无路可退的角落让他们自己得出结论。每句是下一句前提，最后一句像锁门声。禁止直接陈述结论和情感煽动。',
+      'jeremy-sinclair': '宣言极简。单词即句子句子即宣言。无过渡词无解释只有结论。禁止超过8字核心句和任何解释性句子。',
+      'dan-wieden': '文化价值观升格。把普通动作升格为文化价值观。不卖产品卖生命态度。宣言体动词有力量。禁止产品功能和比较竞争对手。',
+      'ed-mccabe': '原始真相暴力。找到最不舒服的真相直接说出来。三段递减最后一句最短最狠。禁止温柔委婉和超过一句话的铺垫。',
+      'tony-brignull': '时间积累情感重量。大量具体细节建立情感重量，让读者在细节里认出自己，最后一句话把所有重量释放。结尾句极简与前文形成落差。禁止抽象词汇。',
+      'luke-sullivan': '期待建立与精准摧毁。设立期待然后精准打破。转折必须快。幽默背后有真相。禁止可以预测结尾的结构和沉重语气。',
+      'lin-guizhi': '日常生活精确切片。找一个具体到几乎羞耻的生活细节让读者认出自己。短具体有温度不煽情。结尾轻轻的余温很长。禁止抽象情感词和大场面。',
+      'xu-shunying': '后现代欲望哲学。把消费行为升格为存在主义命题。反叙事破碎意象拼贴每句质疑上一句。禁止线性逻辑和道德说教。',
+      'lee-hsinfeng': '通感诗意感官过载。用一种感官的极度富裕触发另一种感官。长句意象叠加节奏像诗每行打开新感官维度。禁止理性论据和功能描述。',
+      'ogilvy-ansari': '品牌毁坏法。主动破坏这个品牌最神圣不可侵犯的资产。破坏动作本身就是信息。极少文字甚至无文字。禁止完美呈现品牌和任何试图保护品牌形象的决策。',
+      'vml-barrow': '零文字零Logo极简视觉。删掉所有符号只留一个两秒内能看懂的画面。品牌存在感来自形状和情境识别而非语言标识。title和desc留空。禁止解释性文字和任何语言依赖。',
+      'lola-craft': '摄影工艺即概念。把广告摄影质量提升到艺术展级别让工艺本身成为创意立场。如果用手机拍还成立说明概念不够强需重想。极简tagline作情绪落点。禁止将就的摄影和文案当主角。',
+      'serviceplan-diestel': '载体即广告。消除广告与产品/媒介的边界。让产品包装收据门票等现实物体成为概念容器。文字即功能功能即创意。禁止传统广告版面思维和把产品和广告分开思考。',
+      'grey-london': '观察幽默×顶级工艺。找所有人都经历过但没有任何广告拍过的日常尴尬瞬间用电影级摄影定格。越具体越羞耻越好。极简标题只是场景命名。禁止普适抽象情感和任何人没亲身经历的场景。'
+    };
+
+    // 核心数据池：每位大师独立的 DNA 与视觉缓存
+    const masterData = {};
+    Object.keys(masterFingerprints).forEach(key => {
+      // 提取默认显示名称
+      const opt = document.querySelector(`#master-selector option[value="${key}"]`);
+      const label = opt ? opt.textContent.split('·')[0].replace(/[①-⑮\s]/g, '') : key;
+      const sublabel = opt ? opt.textContent.split('·')[1].trim() : '';
+      
+      masterData[key] = {
+        label: label.toUpperCase(),
+        sublabel: sublabel,
+        color: '#e8d5b0', rgb: '232, 213, 176', // 默认色，API会生成
+        product: '', insight: '', concept: '', title: '', desc: '',
+        arena: 'pending', score: 0, anchor: 'bottom-left', prompt: '',
+        imageData: null, // ★ 核心：独立的视觉缓存
+        jury: null       // 陪审团结果
+      };
+      
+      // 记录原始选项文本用于后续追加标记
+      if(opt) opt.setAttribute('data-original', opt.textContent);
+    });
+
+    // 9条戛纳陪审团评审法则
+    const juryLaws = [
+      { id: 'reversal', name: '反转法', en: 'The Reversal Law', question: '是否把某个"弱点/负面/不可能"主动转化为了核心信息？' },
+      { id: 'medium', name: '载体即信息法', en: 'The Medium-Is-the-Message Law', question: '拿掉"内容"只剩形式/媒介，形式本身还能说话吗？' },
+      { id: 'one_image', name: '单图法', en: 'The One-Image Law', question: '遮住文字，这张图还能独立传达完整意思吗？' },
+      { id: 'cultural_tension', name: '文化张力法', en: 'The Cultural Tension Law', question: '依附的文化张力是否真实存在且强烈？' },
+      { id: 'product_truth', name: '产品真相法', en: 'The Product Truth Law', question: '视觉或行为特征是否直接来自产品本身固有属性？' },
+      { id: 'brave_simplicity', name: '极简勇气法', en: 'The Brave Simplicity Law', question: '是否极简？删掉更多元素后还成立吗？' },
+      { id: 'scale_specificity', name: '规模化精准法', en: 'The Scale-Through-Specificity Law', question: '能否在具体语境说属于那个语境的话？' },
+      { id: 'impossible_object', name: '不可能物体法', en: 'The Impossible Object Law', question: '是否创造了不应该存在的东西让人意外？' },
+      { id: 'global_readability', name: '全球可读性法', en: 'The Global Readability Law', question: '不了解背景的外国人能否直接看懂核心张力？' }
+    ];
+
+    // ==========================================
+    // API 调用层
+    // ==========================================
+
+    // 封装通用 fetch 以处理重试，并返回详细错误信息
+    async function fetchWithRetry(url, options, retries = 5) {
+      for (let i = 0; i < retries; i++) {
+        try {
+          const res = await fetch(url, options);
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`HTTP ${res.status}: ${errText}`);
+          }
+          return await res.json();
+        } catch (e) {
+          if (i === retries - 1) throw e;
+          await new Promise(r => setTimeout(r, Math.pow(2, i) * 1000));
+        }
+      }
+    }
+
+    // 1. 生成单一大师概念 (文本)
+    async function generateMasterConcept(masterKey, brief) {
+      const fingerprint = masterFingerprints[masterKey];
+      const promptText = `你是世界顶级广告创意人，完全以以下大师的方法论思考：
+
+【大师指纹】${fingerprint}
+【客户 Brief】${brief}
+
+⚠️【文案语言与语境强制指令】⚠️
+1. 所有呈现给消费者的最终文案（title, desc）必须使用绝对纯正的【中文】。
+2. 拒绝机翻腔！句式必须极具中文广告文案的语境感、节奏感和杀伤力。要符合对应大师的文风。
+3. 如果该大师的方法论要求“无文字”（如 VML），则严格保持 title 和 desc 为空字符串。
+
+⚠️【图像生图安全限制】⚠️
+Imagen 图像模型审查极严。"prompt" 中严禁出现血腥、暴力、尸体、政治等敏感违禁词（如 blood, kill, dead, gore 等）。若需表达残酷或张力，必须转用高级的物品隐喻、留白、光影暗示来规避审查！
+
+任务：推导出一个完整的平面广告创意。必须：
+1. 完全符合该大师方法论。
+2. 通过"画面里是A，但它说的是B"的张力测试。
+3. 画面缺少文字时感觉不完整，加上文字才"闭合"。
+
+必须输出严格的JSON格式：
+{
+  "product": "品牌或产品名称(简短，中英文皆可)",
+  "insight": "核心洞察(≤12字，中文)",
+  "concept": "画面里是[A]，但它说的是[B] (中文)",
+  "title": "主标题(极具中文语境美感与杀伤力，符合大师风格，如无文字法则填空)",
+  "desc": "副标题(极具中文语境，如无文字法则填空)",
+  "color": "符合该创意的HEX主题色(如 #FF3300)",
+  "arena": "gold或silver",
+  "score": 5,
+  "anchor": "bottom-left",
+  "prompt": "英文Imagen图像生成提示词，必须包含：[物理化表达]. [视觉张力]. [留出空缺等待文字]. Cinematic, masterpiece, absolutely no text, no logos, 16:9."
+}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { 
+          responseMimeType: "application/json",
+          temperature: 0.7 
+        }
+      };
+
+      try {
+        const data = await fetchWithRetry(
+          `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+        );
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        // 核心修复点：使用正则表达式精准提取 `{` 和 `}` 之间的内容，彻底无视大模型返回的多余前言后语
+        const match = text.match(/\{[\s\S]*\}/);
+        const cleanText = match ? match[0] : '{}';
+        return JSON.parse(cleanText);
+      } catch (e) {
+        console.error(`${masterKey} concept error:`, e);
+        return null;
+      }
+    }
+
+    // 1.5 进化创意：让大师推翻之前的想法，寻找全新视角
+    async function evolveMasterConcept(masterKey, brief, previousConcept) {
+      const fingerprint = masterFingerprints[masterKey];
+      const promptText = `你是世界顶级广告创意人，完全以以下大师的方法论思考：
+
+【大师指纹】${fingerprint}
+【客户 Brief】${brief}
+
+⚠️【强制指令 1：推翻重来】⚠️
+你之前的核心概念是：“${previousConcept}”。
+现在，请你彻底推翻这个方向！不要再用类似的视觉隐喻。去寻找一个**更具颠覆性、更极致、切入角度完全不同**的全新概念！强化创意的锐度！
+
+⚠️【强制指令 2：极简纯正中文语境】⚠️
+1. 所有呈现给消费者的最终文案（title, desc）必须使用绝对纯正的【中文】。
+2. 拒绝机翻腔！文案必须像顶尖中文文案（如许舜英、林桂枝）写出来的一样，具有中文独有的节奏、呼吸感和锋利度。
+3. 如果该大师的方法论要求“无文字”（如 VML），则严格保持 title 和 desc 为空。
+
+⚠️【图像生图安全限制】⚠️
+Imagen 图像模型审查极严。"prompt" 中严禁出现血腥、暴力、尸体、政治等敏感违禁词（如 blood, kill, dead, gore 等）。若需表达残酷或张力，必须转用高级的物品隐喻、留白、光影暗示来规避审查！
+
+任务：推导出一个全新的平面广告创意。必须：
+1. 完全符合该大师方法论，但切入角度与之前完全不同。
+2. 通过"画面里是A，但它说的是B"的张力测试。
+3. 画面缺少文字时感觉不完整，加上文字才"闭合"。
+
+必须输出严格的JSON格式：
+{
+  "product": "品牌或产品名称(简短，中英文皆可)",
+  "insight": "全新的核心洞察(≤12字，中文)",
+  "concept": "画面里是[A]，但它说的是[B] (中文)",
+  "title": "主标题(极具中文语境美感与杀伤力，符合大师风格，如无文字法则填空)",
+  "desc": "副标题(极具中文语境，如无文字法则填空)",
+  "color": "符合该创意的HEX主题色(如 #FF3300)",
+  "arena": "gold",
+  "score": 5,
+  "anchor": "bottom-left",
+  "prompt": "英文Imagen图像生成提示词，必须包含：[物理化表达]. [视觉张力]. [留出空缺等待文字]. Cinematic, masterpiece, absolutely no text, no logos, 16:9."
+}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { 
+          responseMimeType: "application/json",
+          temperature: 0.9 // 调高温度，激发更跳跃的创造力
+        }
+      };
+
+      try {
+        const data = await fetchWithRetry(
+          `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+        );
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        // 核心修复点：使用正则表达式精准提取
+        const match = text.match(/\{[\s\S]*\}/);
+        const cleanText = match ? match[0] : '{}';
+        return JSON.parse(cleanText);
+      } catch (e) {
+        console.error(`${masterKey} evolve error:`, e);
+        return null;
+      }
+    }
+
+    // 2. 生成图像
+    async function generateImage(prompt) {
+      const payload = {
+        instances: { prompt: prompt },
+        parameters: { sampleCount: 1 }
+      };
+      
+      try {
+        const data = await fetchWithRetry(
+          `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:predict?key=${apiKey}`,
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+        );
+        if (data?.predictions?.[0]?.bytesBase64Encoded) {
+          return `data:image/png;base64,${data.predictions[0].bytesBase64Encoded}`;
+        }
+        
+        throw new Error('Image Generation returned empty payload. 可能是画面 prompt 涉及敏感元素（如血腥、暴力）被安全过滤器静默拦截。');
+      } catch (e) {
+        console.error('Image Gen error:', e);
+        throw e;
+      }
+    }
+
+    // 3. 陪审团评审
+    async function callJuryAPI(conceptsSummary) {
+      const lawsGuide = juryLaws.map((l, i) => `${i+1}. ${l.name}: ${l.question}`).join('\n');
+      const promptText = `你是戛纳评审团主席。根据以下9条法则，对15个概念评分。
+【9条法则】\n${lawsGuide}\n
+【15个概念】\n${conceptsSummary}\n
+评分规则：每条0分(不符)/1分(部分)/2分(完全)。总分18分。
+必须输出严格的JSON，外层Key为对应大师的masterKey：
+{
+  "dave-trott": {
+    "scores": [2,1,2,2,1,2,0,1,2],
+    "total": 13,
+    "verdict": "gold", 
+    "highlight": "一句话强项",
+    "weakness": "一句话弱项",
+    "jury_comment": "真实评审口吻的一句话点评"
+  }
+}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      };
+
+      const data = await fetchWithRetry(
+        `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+      );
+      const text = data.candidates[0].content.parts[0].text;
+      // 核心修复点：使用正则表达式精准提取整个大 JSON
+      const match = text.match(/\{[\s\S]*\}/);
+      const cleanText = match ? match[0] : '{}';
+      return JSON.parse(cleanText);
+    }
+
+    // ==========================================
+    // 业务逻辑层
+    // ==========================================
+
+    // 启动竞技场 (Phase 1 & 2)
+    async function runArena(brief) {
+      currentBrief = brief;
+      const masterKeys = Object.keys(masterFingerprints);
+      const statusEl = document.getElementById('arena-status');
+      const btnEl = document.getElementById('arena-btn');
+      
+      btnEl.disabled = true;
+      document.getElementById('jury-btn').disabled = true;
+      statusEl.textContent = '⚡ 阶段1：15位大师正在独立推导概念...';
+
+      // Phase 1: 并行生成概念
+      const conceptResults = await Promise.allSettled(
+        masterKeys.map(key => generateMasterConcept(key, brief))
+      );
+
+      let successCount = 0;
+      conceptResults.forEach((res, i) => {
+        const key = masterKeys[i];
+        if (res.status === 'fulfilled' && res.value) {
+          // 合并数据，保留 imageData
+          masterData[key] = { ...masterData[key], ...res.value };
+          successCount++;
+          updateOptionText(key, '✓', '');
+        }
+      });
+
+      statusEl.textContent = `✓ ${successCount}/15 概念就绪。阶段2：后台正在生成视觉...`;
+      document.getElementById('jury-btn').disabled = false;
+      
+      // 立即展示第一位大师（无图状态或触发其生图）
+      applyMaster('dave-trott');
+
+      // Phase 2: 后台并行生图
+      masterKeys.forEach(async key => {
+        const m = masterData[key];
+        if (!m.prompt) return;
+        try {
+          const img = await generateImage(m.prompt);
+          m.imageData = img;
+          updateOptionText(key, '', '🖼'); // 标记图已就绪
+          
+          // 如果当前正显示该大师，立即上墙
+          if (currentMaster === key) {
+            document.getElementById('bg-layer').style.backgroundImage = `url(${img})`;
+            document.getElementById('bg-layer').style.opacity = '1';
+            document.getElementById('img-loading').classList.remove('active');
+          }
+        } catch (e) {
+          console.warn(`[${key}] 预生图失败 (可能是安全拦截):`, e);
+        }
+      });
+
+      btnEl.disabled = false;
+    }
+
+    // 启动陪审团 (Phase 3)
+    async function runJury() {
+      const keys = Object.keys(masterData);
+      if (!keys.some(k => masterData[k].insight)) {
+        alert('请先运行竞技场生成创意'); return;
+      }
+
+      const statusEl = document.getElementById('jury-status');
+      const btnEl = document.getElementById('jury-btn');
+      btnEl.disabled = true;
+      statusEl.textContent = '⚖️ 陪审团正在闭门评审...';
+
+      const summary = keys.map(k => {
+        const m = masterData[k];
+        return `[${k}] ${m.label}\n洞察:${m.insight}\n概念:${m.concept}\n标题:${m.title}`;
+      }).join('\n\n');
+
+      try {
+        const results = await callJuryAPI(summary);
+        
+        let highestScore = -1;
+        let topMaster = currentMaster;
+
+        Object.entries(results).forEach(([key, res]) => {
+          if (masterData[key]) {
+            masterData[key].jury = res;
+            updateOptionText(key, '', '', res.total);
+            if (res.total > highestScore) {
+              highestScore = res.total;
+              topMaster = key;
+            }
+          }
+        });
+
+        statusEl.textContent = `✓ 评审完成。最高分 ${highestScore}/18。`;
+        // 自动切换到得分最高者
+        document.getElementById('master-selector').value = topMaster;
+        applyMaster(topMaster);
+
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = '❌ 评审遇到异常，请重试';
+      }
+      btnEl.disabled = false;
+    }
+
+    // ==========================================
+    // UI 渲染与更新层
+    // ==========================================
+
+    // 更新选择器文案标签
+    function updateOptionText(key, flag1, flag2, score) {
+      const opt = document.querySelector(`#master-selector option[value="${key}"]`);
+      if (!opt) return;
+      let text = opt.getAttribute('data-original');
+      if (masterData[key].insight) text += ' ✓';
+      if (masterData[key].imageData) text += ' 🖼';
+      if (score !== undefined) text += ` [${score}/18]`;
+      opt.textContent = text;
+    }
+
+    // 应用大师配置到画板
+    function applyMaster(key) {
+      const m = masterData[key];
+      if (!m) return;
+      currentMaster = key;
+
+      // 1. 更新颜色与基础文案
+      document.documentElement.style.setProperty('--theme-color', m.color || '#e8d5b0');
+      document.getElementById('title-el').textContent = m.title || '';
+      document.getElementById('desc-el').textContent = m.desc || '';
+      document.getElementById('product-el').textContent = m.product || 'ARENA';
+      
+      document.getElementById('master-indicator').textContent = `✦ ${m.label}`;
+      document.getElementById('master-sublabel').textContent = m.sublabel;
+
+      // 2. 更新徽章
+      const badge = document.getElementById('arena-badge');
+      const lvl = m.arena || 'pending';
+      badge.textContent = lvl === 'gold' ? '🥇 GOLD' : lvl === 'silver' ? '🥈 SILVER' : '⚡ PENDING';
+      badge.className = `arena-badge arena-${lvl}`;
+
+      // 3. 视觉切换逻辑 (缓存优先)
+      const bgLayer = document.getElementById('bg-layer');
+      const loader = document.getElementById('img-loading');
+      
+      if (m.imageData) {
+        bgLayer.style.backgroundImage = `url(${m.imageData})`;
+        bgLayer.style.opacity = '1';
+        loader.classList.remove('active');
+      } else if (m.prompt) {
+        // 无缓存有 prompt，触发即时生成
+        bgLayer.style.opacity = '0.3';
+        loader.classList.add('active');
+        document.getElementById('img-loading-text').textContent = 'Generating Masterpiece...';
+        
+        generateImage(m.prompt).then(img => {
+          m.imageData = img;
+          updateOptionText(key, '', '🖼');
+          if (currentMaster === key) {
+            bgLayer.style.backgroundImage = `url(${img})`;
+            bgLayer.style.opacity = '1';
+            loader.classList.remove('active');
+          }
+        }).catch((e) => {
+          console.error(e);
+          loader.classList.remove('active');
+          if(currentMaster === key) bgLayer.style.opacity = '0.1';
+        });
+      } else {
+        bgLayer.style.opacity = '0.1';
+        loader.classList.remove('active');
+      }
+
+      // 4. 渲染陪审团面板
+      renderJuryPanel(key);
+    }
+
+    function renderJuryPanel(key) {
+      const panel = document.getElementById('jury-panel');
+      const jury = masterData[key]?.jury;
+      
+      if (!jury) {
+        panel.innerHTML = '<div class="text-gray-500 text-xs text-center mt-10">陪审团尚未评审<br>等待启动</div>';
+        return;
+      }
+
+      const lawsHtml = jury.scores.map((s, i) => {
+        const c = s === 2 ? '#4ade80' : s === 1 ? '#facc15' : '#f87171';
+        return `<div class="jury-law"><span class="law-name">${juryLaws[i].name}</span><span style="color:${c}">${s}/2</span></div>`;
+      }).join('');
+
+      panel.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="jury-verdict">总分: ${jury.total}/18</div>
+          <div class="text-xs ${jury.total>=14?'text-yellow-400': 'text-gray-400'}">${jury.verdict.toUpperCase()}</div>
+        </div>
+        <div class="jury-comment">"${jury.jury_comment}"</div>
+        <div class="jury-laws">${lawsHtml}</div>
+        <div class="jury-highlight mt-2">✓ 突破：${jury.highlight}</div>
+        <div class="jury-weakness">✗ 缺陷：${jury.weakness}</div>
+      `;
+    }
+
+    // ==========================================
+    // 事件绑定与视口自适应
+    // ==========================================
+
+    document.getElementById('arena-btn').addEventListener('click', () => {
+      const brief = document.getElementById('brief-input').value.trim();
+      if (!brief) { alert('请先输入创意 Brief'); return; }
+      runArena(brief);
+    });
+
+    document.getElementById('jury-btn').addEventListener('click', runJury);
+
+    document.getElementById('master-selector').addEventListener('change', (e) => applyMaster(e.target.value));
+    
+    document.getElementById('layout-selector').addEventListener('change', (e) => {
+      document.getElementById('layout-layer').className = e.target.value;
+    });
+
+    // 进化当前大师创意并重新生图
+    document.getElementById('render-btn').addEventListener('click', async () => {
+      const m = masterData[currentMaster];
+      if (!m || !m.insight) return;
+      
+      const loader = document.getElementById('img-loading');
+      const textEl = document.getElementById('img-loading-text');
+      const btn = document.getElementById('render-btn');
+      
+      btn.disabled = true;
+      loader.classList.add('active');
+      textEl.textContent = 'MASTER IS RETHINKING...'; // 提示正在重写概念
+      
+      try {
+        // 1. 让大模型基于前一次的概念推翻重来
+        const newConceptData = await evolveMasterConcept(currentMaster, currentBrief, m.concept);
+        
+        if(newConceptData && newConceptData.prompt) {
+          textEl.textContent = 'GENERATING NEW VISUAL...'; // 提示正在生图
+          
+          // 2. 生成全新视角的图像
+          const newImg = await generateImage(newConceptData.prompt);
+          
+          // 3. 将新数据合并到本地数据池
+          masterData[currentMaster] = { ...m, ...newConceptData, imageData: newImg, jury: null };
+          
+          // 4. 更新当前画板 UI
+          document.getElementById('title-el').textContent = newConceptData.title || '';
+          document.getElementById('desc-el').textContent = newConceptData.desc || '';
+          document.documentElement.style.setProperty('--theme-color', newConceptData.color || '#e8d5b0');
+          document.getElementById('bg-layer').style.backgroundImage = `url(${newImg})`;
+          
+          // 5. 因为创意变了，重置陪审团分数并更新标签
+          renderJuryPanel(currentMaster);
+          updateOptionText(currentMaster, '✓', '🖼'); 
+        }
+      } catch (e) {
+        console.error(e);
+        // 修改了此处的 alert，使得由于安全拦截导致的失败现在能够清晰地反馈给用户
+        alert(`操作失败：\n${e.message}`);
+      } finally {
+        loader.classList.remove('active');
+        btn.disabled = false;
+      }
+    });
+
+    // 导出画布
+    document.getElementById('export-btn').addEventListener('click', async () => {
+      const original = document.getElementById('artboard');
+      const btn = document.getElementById('export-btn');
+      btn.textContent = 'Processing...';
+      btn.disabled = true;
+      
+      try {
+        const clone = original.cloneNode(true);
+        const killStyle = document.createElement('style');
+        
+        // ★ 核心修复：保留背景100%不透明，恢复电影级暗角（压暗边缘和底色以衬托文字，找回高级感），仅隐藏右上角标签
+        killStyle.textContent = `
+          * { animation: none !important; transition: none !important; }
+          #bg-layer { opacity: 1 !important; }
+          .meta-tags { display: none !important; }
+        `;
+        clone.appendChild(killStyle);
+
+        // 重置克隆体的尺寸并将其移出视野进行渲染
+        Object.assign(clone.style, {
+          transform: 'none',
+          width: '1280px',
+          height: '720px',
+          position: 'absolute',
+          left: '-9999px',
+          top: '0'
+        });
+
+        // 移除加载遮罩以免被截取
+        const loadNode = clone.querySelector('#img-loading');
+        if(loadNode) loadNode.remove();
+
+        document.body.appendChild(clone);
+        
+        // 给浏览器一帧的时间 (50ms) 来计算这个刚刚加入 body 的隐形 DOM 的样式
+        await new Promise(resolve => setTimeout(resolve, 50));
+
+        const canvas = await html2canvas(clone, { scale: 2, useCORS: true, backgroundColor: '#000' });
+        document.body.removeChild(clone);
+
+        const link = document.createElement('a');
+        link.download = `Cannes_Concept_${masterData[currentMaster].label}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      } catch (e) {
+        console.error("Export failed", e);
+        alert('导出失败，请重试');
+      } finally {
+        btn.textContent = '导出 PNG';
+        btn.disabled = false;
+      }
+    });
+
+    // 画板自适应缩放
+    function scaleArtboard() {
+      const container = document.getElementById('artboard-container');
+      const board = document.getElementById('artboard');
+      const padding = 40;
+      
+      const scaleX = (container.clientWidth - padding) / 1280;
+      const scaleY = (container.clientHeight - padding) / 720;
+      const scale = Math.min(scaleX, scaleY);
+      
+      board.style.transform = `scale(${scale})`;
+    }
+    window.addEventListener('resize', scaleArtboard);
+    window.addEventListener('load', scaleArtboard);
+
+  </script>
+</body>
+</html>
